@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import io
+import hashlib
 
 # Page config
 st.set_page_config(
@@ -8,6 +9,68 @@ st.set_page_config(
     page_icon="📊",
     layout="wide"
 )
+
+# Authentication function
+def check_password():
+    """Returns `True` if the user had the correct password."""
+
+    def password_entered():
+        """Checks whether a password entered by the user is correct."""
+        # Hash the entered password
+        entered_password = st.session_state["password"]
+        entered_hash = hashlib.sha256(entered_password.encode()).hexdigest()
+
+        # Get stored password from secrets
+        try:
+            stored_password = st.secrets["password"]
+            stored_hash = hashlib.sha256(stored_password.encode()).hexdigest()
+
+            if entered_hash == stored_hash:
+                st.session_state["password_correct"] = True
+                del st.session_state["password"]  # Don't store password
+            else:
+                st.session_state["password_correct"] = False
+        except Exception as e:
+            # Fallback for local development without secrets
+            if entered_password == "admin123":  # Default password for local testing
+                st.session_state["password_correct"] = True
+                del st.session_state["password"]
+                st.warning("Using default password. Please set up secrets for production!")
+            else:
+                st.session_state["password_correct"] = False
+
+    # Return True if password is validated
+    if st.session_state.get("password_correct", False):
+        return True
+
+    # Show login form
+    st.title("🔒 Login Required")
+    st.markdown("Please enter the password to access the Training Status Dashboard")
+
+    st.text_input(
+        "Password",
+        type="password",
+        on_change=password_entered,
+        key="password"
+    )
+
+    if "password_correct" in st.session_state and not st.session_state["password_correct"]:
+        st.error("😕 Password incorrect")
+
+    st.info("**For local testing:** Default password is `admin123`\n\n**For production:** Configure password in Streamlit secrets")
+
+    return False
+
+# Check authentication before showing the app
+if not check_password():
+    st.stop()  # Don't continue if not authenticated
+
+# Add logout button in sidebar
+with st.sidebar:
+    st.markdown("---")
+    if st.button("🚪 Logout"):
+        st.session_state["password_correct"] = False
+        st.rerun()
 
 # Title
 st.title("📊 Team Training Status Dashboard")
